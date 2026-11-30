@@ -109,6 +109,10 @@ function PlatformCard({ p, inView, delay }) {
 
 export default function Platforms() {
   const [ref, inView] = useInView()
+  // Follows the page's Instagram / LinkedIn switch: only the selected platform's card is shown.
+  const { platform, setPlatform } = usePlatform()
+  const current = PLATFORMS.find((p) => p.key === platform) || PLATFORMS[0]
+  const other = PLATFORMS.find((p) => p.key !== current.key)
   return (
     <section id="platforms" className="section-py" style={{ position: 'relative' }}>
       <div className="container">
@@ -123,17 +127,21 @@ export default function Platforms() {
           </p>
         </motion.div>
 
-        <div className="plat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 26, maxWidth: 1040, margin: '0 auto' }}>
-          {PLATFORMS.map((p, i) => <PlatformCard key={p.key} p={p} inView={inView} delay={0.15 + i * 0.12} />)}
+        <div className="plat-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', maxWidth: 560, margin: '0 auto' }}>
+          <PlatformCard key={current.key} p={current} inView={inView} delay={0.15} />
         </div>
 
         <motion.p initial={{ opacity: 0 }} animate={inView ? { opacity: 1 } : {}} transition={{ delay: 0.6 }}
           style={{ textAlign: 'center', fontSize: 13.5, color: '#64748B', marginTop: 26 }}>
-          Active on both? Join both networks with one account.
+          Also on {other.key === 'linkedin' ? 'LinkedIn' : 'Instagram'}?{' '}
+          <button type="button" onClick={() => setPlatform(other.key)}
+            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 600, color: other.accent, cursor: 'pointer' }}>
+            See {other.tag} →
+          </button>
+          <br />Active on both? Join both networks with one account.
         </motion.p>
       </div>
       <style>{`
-        @media(max-width:860px){.plat-grid{grid-template-columns:1fr !important; max-width:520px !important;}}
         @media(max-width:520px){.plat-pad{padding:28px 22px 24px !important;}}
       `}</style>
     </section>

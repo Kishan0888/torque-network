@@ -204,8 +204,9 @@
 import { Suspense, lazy, useState, useRef } from "react";
 import { usePlatform } from "../context/PlatformContext";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Sparkles, Volume2, VolumeX, Briefcase, ThumbsUp, MessageSquare, Repeat2 } from "lucide-react";
+import { ArrowRight, Sparkles, Volume2, VolumeX, Briefcase } from "lucide-react";
 import heroVideo from "../assets/video.mp4";
+import heroVideoLinkedIn from "../assets/video-linkedin.mp4";
 import { InstagramGlyph, LinkedInGlyph } from "../components/BrandGlyphs";
 
 const NetworkScene = lazy(() => import("../components/NetworkScene"));
@@ -264,40 +265,6 @@ export function PlatformSwitch({ platform, onPick }) {
   );
 }
 
-/** LinkedIn post mock shown in place of the reel when LinkedIn is selected. */
-function LinkedInPostMock() {
-  return (
-    <div style={{ borderRadius: 22, background: "rgba(13,19,38,.92)", border: "1px solid rgba(10,102,194,.35)", boxShadow: "0 0 40px rgba(10,102,194,.25)", padding: 18, color: "#E2E8F0", textAlign: "left" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-        <div style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg,#0A66C2,#22D3EE)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, color: "#fff", fontSize: 14 }}>RM</div>
-        <div style={{ lineHeight: 1.25 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#F8FAFC" }}>Rohan Mehta</div>
-          <div style={{ fontSize: 11, color: "#94A3B8" }}>Product Manager · Fintech</div>
-        </div>
-        <div style={{ marginLeft: "auto", width: 22, height: 22, borderRadius: 5, background: LI_BLUE, display: "flex", alignItems: "center", justifyContent: "center" }}><LinkedInGlyph size={13} color="#fff" /></div>
-      </div>
-      <div style={{ fontSize: 12.5, lineHeight: 1.55, color: "#CBD5E1", marginBottom: 12 }}>
-        3 things I wish I knew before my first product launch 🚀<br />
-        <span style={{ color: "#64748B" }}>1. Talk to users before you write the spec…</span>
-      </div>
-      <div style={{ height: 78, borderRadius: 12, background: "linear-gradient(135deg,rgba(10,102,194,.35),rgba(34,211,238,.15))", border: "1px solid rgba(255,255,255,.06)", marginBottom: 12, display: "flex", alignItems: "flex-end", gap: 6, padding: "0 14px 12px" }}>
-        {[38, 52, 46, 64, 58].map((h, i) => (
-          <motion.div key={i} initial={{ height: 6 }} animate={{ height: h }} transition={{ duration: 0.9, delay: 0.15 + i * 0.08, ease: [0.23, 1, 0.32, 1] }}
-            style={{ flex: 1, borderRadius: 4, background: i === 4 ? "#22D3EE" : "rgba(255,255,255,.22)" }} />
-        ))}
-      </div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: "#94A3B8", paddingBottom: 10, borderBottom: "1px solid rgba(255,255,255,.07)" }}>
-        <span>👍❤️💡 Rising with your peers</span><span>Comments · Reposts</span>
-      </div>
-      <div style={{ display: "flex", justifyContent: "space-around", paddingTop: 10, fontSize: 11.5, color: "#94A3B8" }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 5, color: "#60A5FA" }}><ThumbsUp size={13} />Like</span>
-        <span style={{ display: "flex", alignItems: "center", gap: 5 }}><MessageSquare size={13} />Comment</span>
-        <span style={{ display: "flex", alignItems: "center", gap: 5 }}><Repeat2 size={13} />Repost</span>
-      </div>
-    </div>
-  );
-}
-
 export default function Hero() {
   const [isMuted, setIsMuted] = useState(true);
   const videoRef = useRef(null);
@@ -305,7 +272,8 @@ export default function Hero() {
   const { platform, setPlatform } = usePlatform();
   const copy = PLATFORM_COPY[platform];
   const isLi = platform === "linkedin";
-  const pick = (k) => setPlatform(k);
+  // Each platform has its own hero video; switching starts the new one muted.
+  const pick = (k) => { if (k !== platform) setIsMuted(true); setPlatform(k); };
 
   const toggleSound = async () => {
     if (!videoRef.current) return;
@@ -640,7 +608,6 @@ export default function Hero() {
               }}
               whileHover={{ scale: 1.04, rotate: 4 }}
               className="hero-phone"
-              aria-hidden={isLi}
               style={{
                 position: "absolute",
                 top: 0,
@@ -655,7 +622,6 @@ export default function Hero() {
                 boxShadow:
                   "0 0 35px rgba(59,130,246,.28),0 0 80px rgba(34,211,238,.12)",
                 overflow: "hidden",
-                visibility: isLi ? "hidden" : "visible",
               }}
             >
               <div
@@ -664,16 +630,17 @@ export default function Hero() {
                   top: -12,
                   left: "50%",
                   transform: "translateX(-50%)",
-                  background: "linear-gradient(90deg,#3B82F6,#22D3EE)",
+                  background: isLi ? LI_BLUE : "linear-gradient(90deg,#3B82F6,#22D3EE)",
                   color: "#fff",
                   fontSize: 10,
                   fontWeight: 700,
                   padding: "4px 10px",
                   borderRadius: 999,
                   zIndex: 3,
+                  whiteSpace: "nowrap",
                 }}
               >
-                LIVE CREATOR
+                {isLi ? "TORQUE FOR LINKEDIN" : "LIVE CREATOR"}
               </div>
 
               <div
@@ -716,8 +683,9 @@ export default function Hero() {
               </motion.button>
 
               <video
+                key={platform}
                 ref={videoRef}
-                src={heroVideo}
+                src={isLi ? heroVideoLinkedIn : heroVideo}
                 autoPlay
                 muted={isMuted}
                 loop
@@ -751,31 +719,15 @@ export default function Hero() {
                     fontWeight: 600,
                   }}
                 >
-                  Live Creator Showcase
+                  {isLi ? "Torque for LinkedIn" : "Live Creator Showcase"}
                 </div>
               </div>
             </motion.div>
-
-            <AnimatePresence>
-              {isLi && (
-                <motion.div key="li-post" className="hero-li-post"
-                  initial={{ opacity: 0, y: 24, rotate: 4 }} animate={{ opacity: 1, y: 0, rotate: 3 }} exit={{ opacity: 0, y: 16 }}
-                  transition={{ duration: 0.55, ease: [0.23, 1, 0.32, 1] }}
-                  style={{ position: "absolute", top: 10, right: 40, width: "clamp(250px,27vw,320px)", zIndex: 11 }}>
-                  <div style={{ position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)", background: LI_BLUE, color: "#fff", fontSize: 10, fontWeight: 700, padding: "4px 10px", borderRadius: 999, zIndex: 3, whiteSpace: "nowrap" }}>
-                    TORQUE FOR LINKEDIN
-                  </div>
-                  <LinkedInPostMock />
-                </motion.div>
-              )}
-            </AnimatePresence>
 
             {/* Floating Cards */}
             <div
               className="float-a"
               style={{
-                opacity: isLi ? 0 : 1,
-                transition: "opacity .4s",
                 position: "absolute",
                 top: 45,
                 right: 0,
@@ -1027,12 +979,6 @@ export default function Hero() {
           }
 
           .hero-body{ min-height:210px; }
-
-          .hero-li-post{
-            width:250px !important;
-            right:8px !important;
-            top:0 !important;
-          }
 
           .hero-body{ margin-left:auto; margin-right:auto; }
 
