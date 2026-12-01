@@ -345,6 +345,48 @@ describe('free (complimentary) access', () => {
   })
 })
 
+describe('admin analytics', () => {
+  it('per member & platform: uploaded, engaged, not engaged (since joining), received; period filter; admins only', async () => {
+    const now = new Date().toISOString()
+    const OLD = '2026-01-02T00:00:00Z'
+    tables.profiles.push({ id: 'u3', full_name: 'Free Person', created_at: '2026-01-05T00:00:00Z' })
+    tables.complimentary_access.push({ email: 'free@example.com', product: 'linkedin' })
+    subscribe('u1', 'plan_LI'); subscribe('u2', 'plan_LI'); subscribe('u2', 'plan_IG')
+    tables.member_platforms.push({ user_id: 'u3', platform: 'linkedin', domain: 'HR & Talent' })
+    tables.member_posts.push(
+      { id: 'A', user_id: 'u2', platform: 'linkedin', status: 'approved', created_at: OLD, reviewed_at: OLD },
+      { id: 'B', user_id: 'u2', platform: 'linkedin', status: 'approved', created_at: now, reviewed_at: now },
+      { id: 'C', user_id: 'u1', platform: 'linkedin', status: 'approved', created_at: now, reviewed_at: now },
+      { id: 'D', user_id: 'u1', platform: 'linkedin', status: 'pending', created_at: now },
+      { id: 'E', user_id: 'u2', platform: 'instagram', status: 'approved', created_at: now, reviewed_at: now },
+    )
+    tables.post_engagements.push(
+      { post_id: 'A', user_id: 'u1', created_at: OLD },
+      { post_id: 'B', user_id: 'u1', created_at: now },
+      { post_id: 'C', user_id: 'u3', created_at: now },
+      { post_id: 'C', user_id: 'u2', created_at: now },
+    )
+
+    // Not an admin → refused
+    expect((await call(admin, 'GET', 'analytics')).status).toBe(403)
+    tables.admins.push({ user_id: 'u1' })
+
+    const all = (await call(admin, 'GET', 'analytics')).body.rows
+    const row = (u, pf) => all.find((r) => r.user_id === u && r.platform === pf)
+    expect(all.map((r) => `${r.user_id}:${r.platform}`).sort()).toEqual(['u1:linkedin', 'u2:instagram', 'u2:linkedin', 'u3:linkedin'])
+    expect(row('u1', 'linkedin')).toMatchObject({ uploaded: 2, uploaded_approved: 1, engaged: 2, not_engaged: 0, received: 2, received_from: 2, access: 'paid' })
+    expect(row('u2', 'linkedin')).toMatchObject({ uploaded: 2, engaged: 1, not_engaged: 0, received: 2, received_from: 1 })
+    expect(row('u3', 'linkedin')).toMatchObject({ uploaded: 0, engaged: 1, not_engaged: 1, received: 0, access: 'free', domain: 'HR & Talent', email: 'free@example.com' })
+    expect(row('u2', 'instagram')).toMatchObject({ uploaded: 1, engaged: 0, not_engaged: 0, received: 0 })
+
+    const week = (await call(admin, 'GET', 'analytics', null, '&period=7')).body
+    expect(week.period).toBe('7')
+    const w = (u, pf) => week.rows.find((r) => r.user_id === u && r.platform === pf)
+    expect(w('u1', 'linkedin')).toMatchObject({ engaged: 1, uploaded: 2 })
+    expect(w('u2', 'linkedin')).toMatchObject({ uploaded: 1, received: 1 })
+  })
+})
+
 describe('admin free-access list', () => {
   it('lists every row, not just the first 1,000', async () => {
     tables.admins.push({ user_id: 'u1' })

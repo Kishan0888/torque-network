@@ -9,7 +9,7 @@ import { supabase } from '../lib/supabase'
 import '../dashboard/dashboard.css'
 import { DOMAINS, PLATFORMS, PLATFORM_LABEL, monthKey, youtubeId, postTitle, communityMessage, whatsappShareUrl } from '../../shared/memberConfig.js'
 
-const TABS = [['leads', 'Leads'], ['review', 'Review posts'], ['resources', 'Resources'], ['members', 'Members'], ['free', 'Free access']]
+const TABS = [['leads', 'Leads'], ['review', 'Review posts'], ['resources', 'Resources'], ['members', 'Members'], ['analytics', 'Analytics'], ['free', 'Free access']]
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '—')
 
 function useApi(path) {
@@ -60,6 +60,7 @@ export default function AdminApp() {
         {tab === 'members' && <Members />}
         {tab === 'leads' && <Leads />}
         {tab === 'free' && <FreeAccess />}
+        {tab === 'analytics' && <AdminAnalytics />}
       </div></div>
     </div>
   )
@@ -376,6 +377,150 @@ function Leads() {
         </table></div>
       )}
     </div>
+  )
+}
+
+// ── Analytics ──────────────────────────────────────────────────────────────
+const ACTIVITY_FILTERS = [
+  ['all', 'Everyone', () => true],
+  ['engaging', 'Engaging (1+ engaged)', (r) => r.engaged > 0],
+  ['never', 'Not engaging (0 engaged)', (r) => r.engaged === 0],
+  ['pending', 'Has posts to engage', (r) => r.not_engaged > 0],
+  ['posting', 'Uploaded posts', (r) => r.uploaded > 0],
+  ['no-posts', 'No posts uploaded', (r) => r.uploaded === 0],
+]
+const SORTS = {
+  name: (r) => (r.name || r.email || '').toLowerCase(),
+  uploaded: (r) => r.uploaded,
+  engaged: (r) => r.engaged,
+  not_engaged: (r) => r.not_engaged,
+  received: (r) => r.received,
+}
+
+function AdminAnalytics() {
+  const [period, setPeriod] = useState('all')
+  const { data, error, loading } = useApi(`/api/admin?action=analytics&period=${period}`)
+  const [platform, setPlatform] = useState('all')
+  const [access, setAccess] = useState('all')
+  const [activity, setActivity] = useState('all')
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState(['engaged', 'desc'])
+
+  const all = data?.rows || []
+  const actFn = ACTIVITY_FILTERS.find(([k]) => k === activity)[2]
+  const rows = all
+    .filter((r) => platform === 'all' || r.platform === platform)
+    .filter((r) => access === 'all' || r.access === access)
+    .filter(actFn)
+    .filter((r) => !q || `${r.name || ''} ${r.email || ''} ${r.domain || ''}`.toLowerCase().includes(q.toLowerCase().trim()))
+    .sort((a, b) => {
+      const [k, dir] = sort
+      const x = SORTS[k](a), y = SORTS[k](b)
+      return (x < y ? -1 : x > y ? 1 : 0) * (dir === 'asc' ? 1 : -1)
+    })
+  const sum = (k) => rows.reduce((n, r) => n + r[k], 0)
+  const onPlatform = (pf) => all.filter((r) => r.platform === pf).length
+
+  const head = (k, label) => {
+    const on = sort[0] === k
+    return (
+      <th aria-sort={on ? (sort[1] === 'asc' ? 'ascending' : 'descending') : 'none'}>
+        <button type="button" className="tn-link" style={{ font: 'inherit', color: 'inherit', textTransform: 'inherit', letterSpacing: 'inherit' }}
+          onClick={() => setSort([k, on && sort[1] === 'desc' ? 'asc' : 'desc'])}>
+          {label} {on ? (sort[1] === 'desc' ? '↓' : '↑') : ''}
+        </button>
+      </th>
+    )
+  }
+
+  function downloadCsv() {
+    const cols = ['name', 'email', 'platform', 'domain', 'access', 'uploaded', 'uploaded_approved', 'engaged', 'not_engaged', 'received', 'received_from', 'last_engaged_at', 'joined']
+    const esc = (v) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))
+    const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => esc((c === 'last_engaged_at' || c === 'joined') && r[c] ? new Date(r[c]).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : r[c])).join(','))].join('\n')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
+    a.download = `torque-analytics-${platform}-${period === 'all' ? 'all-time' : `last-${period}-days`}-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+  }
+
+  const PERIOD_LABEL = { all: 'all time', 30: 'last 30 days', 7: 'last 7 days' }
+  return (
+    <>
+      <div className="tn-card" style={{ marginBottom: 14 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="tn-pills" role="tablist" aria-label="Platform" style={{ margin: 0 }}>
+            {[['all', `All (${all.length})`], ...PLATFORMS.map((pf) => [pf, `${PLATFORM_LABEL[pf]} (${onPlatform(pf)})`])].map(([k, label]) => (
+              <button key={k} type="button" role="tab" aria-selected={platform === k} className={`tn-pill ${platform === k ? 'on' : ''}`} onClick={() => setPlatform(k)}>{label}</button>
+            ))}
+          </div>
+          <select className="tn-select" style={{ width: 'auto' }} value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Period">
+            <option value="all">All time</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option>
+          </select>
+          <select className="tn-select" style={{ width: 'auto' }} value={access} onChange={(e) => setAccess(e.target.value)} aria-label="Membership">
+            <option value="all">Paid &amp; free</option><option value="paid">Paid members</option><option value="free">Free access</option><option value="none">No active plan</option>
+          </select>
+          <select className="tn-select" style={{ width: 'auto' }} value={activity} onChange={(e) => setActivity(e.target.value)} aria-label="Activity">
+            {ACTIVITY_FILTERS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+          <input className="tn-input" style={{ width: 220, marginLeft: 'auto' }} placeholder="Search name, email, domain" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button className="tn-btn small" disabled={!rows.length} onClick={downloadCsv}>Download CSV</button>
+        </div>
+      </div>
+
+      {error && <div className="tn-notice error">{error}</div>}
+      {loading && !data ? <p className="tn-loading">Loading…</p> : data && (
+        <>
+          <div className="tn-grid tn-grid-4" style={{ marginBottom: 14 }}>
+            {[
+              ['Posts uploaded', sum('uploaded')],
+              ['Posts engaged', sum('engaged')],
+              ['Posts not engaged', sum('not_engaged')],
+              ['Engagement received', sum('received')],
+            ].map(([label, n]) => (
+              <div key={label} className="tn-card" style={{ margin: 0 }}>
+                <div className="tn-small" style={{ textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</div>
+                <div style={{ fontSize: 28, fontWeight: 800, marginTop: 4 }}>{n.toLocaleString('en-IN')}</div>
+                <div className="tn-small">{rows.length} member{rows.length === 1 ? '' : 's'} · {PERIOD_LABEL[period]}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="tn-card">
+            {rows.length === 0 ? <p className="tn-small">No members match these filters.</p> : (
+              <div className="tn-table-wrap"><table className="tn-table">
+                <thead><tr>
+                  {head('name', 'Member')}<th>Platform</th>
+                  {head('uploaded', 'Posts uploaded')}{head('engaged', 'Engaged')}{head('not_engaged', 'Not engaged')}{head('received', 'Engagement received')}
+                  <th>Last engaged</th>
+                </tr></thead>
+                <tbody>{rows.map((r) => (
+                  <tr key={`${r.user_id}-${r.platform}`}>
+                    <td>
+                      <div style={{ fontWeight: 700 }}>{r.name || '—'}</div>
+                      <div className="tn-small">{r.email}</div>
+                      {r.domain && <div className="tn-small">{r.domain}</div>}
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {PLATFORM_LABEL[r.platform]}
+                      <div><span className={`tn-badge ${r.access === 'none' ? 'neutral' : 'active'}`}>{r.access === 'free' ? 'Free' : r.access === 'paid' ? 'Paid' : 'No plan'}</span></div>
+                    </td>
+                    <td><strong>{r.uploaded}</strong>{r.uploaded > 0 && <div className="tn-small">{r.uploaded_approved} approved</div>}</td>
+                    <td><strong style={{ color: r.engaged ? '#14875f' : undefined }}>{r.engaged}</strong></td>
+                    <td><strong style={{ color: r.not_engaged ? '#b42318' : undefined }}>{r.not_engaged}</strong></td>
+                    <td><strong>{r.received}</strong>{r.received > 0 && <div className="tn-small">from {r.received_from} member{r.received_from === 1 ? '' : 's'}</div>}</td>
+                    <td className="tn-small" style={{ whiteSpace: 'nowrap' }}>{fmt(r.last_engaged_at)}</td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            )}
+            <p className="tn-small" style={{ marginBottom: 0, marginTop: 12 }}>
+              Engaged = posts the member marked “engaged” in Member Posts. Not engaged = other members’ approved posts (since this member joined) they haven’t marked yet.
+              Engagement received = how many times others marked this member’s posts as engaged.
+            </p>
+          </div>
+        </>
+      )}
+    </>
   )
 }
 

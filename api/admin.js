@@ -17,6 +17,7 @@
  * POST free-access-add    { emails: "a@x.com, b@y.com…", product, expires_at?: "YYYY-MM-DD", note? }
  * POST free-access-update { email, product, expires_at: "YYYY-MM-DD" | null }
  * POST free-access-remove { email, product }
+ * GET  analytics  ?period=all|30|7      — per member & platform: posts uploaded, engaged, not engaged, engagement received
  */
 import { handle, json, HttpError, readOptionalJson } from './_lib/http.js'
 import { requireUser } from './_lib/auth.js'
@@ -159,6 +160,89 @@ async function members() {
   return { members: rows }
 }
 
+// ── Analytics ──────────────────────────────────────────────────────────────
+/** Read every row of a table in pages (Supabase returns at most 1,000 per request). */
+async function readAll(table, columns, order = ['id']) {
+  const PAGE = 1000
+  const rows = []
+  for (let from = 0; from < 200000; from += PAGE) {
+    let q = db().from(table).select(columns)
+    for (const col of order) q = q.order(col) // a unique ordering keeps pages from overlapping
+    const { data, error } = await q.range(from, from + PAGE - 1)
+    if (error) throw error
+    rows.push(...data)
+    if (data.length < PAGE) break
+  }
+  return rows
+}
+
+/**
+ * One row per member per platform they belong to (or have activity on):
+ *   uploaded     posts they submitted in the period (any status; approved shown separately)
+ *   engaged      peers' posts they marked as engaged in the period
+ *   not_engaged  peers' posts approved in the period, after they joined, that they haven't engaged with
+ *   received     engagements other members gave their posts in the period (+ how many different people)
+ */
+async function analytics(url) {
+  const period = ['7', '30'].includes(url.searchParams.get('period')) ? Number(url.searchParams.get('period')) : null
+  const since = period ? new Date(Date.now() - period * 86400000).toISOString() : null
+  const inPeriod = (t) => !since || (t && t >= since)
+
+  const [profiles, users, plats, posts, engs] = await Promise.all([
+    readAll('profiles', 'id, full_name, created_at'),
+    db().auth.admin.listUsers({ perPage: 1000 }),
+    readAll('member_platforms', 'user_id, platform, domain, onboarded_at', ['user_id', 'platform']),
+    readAll('member_posts', 'id, user_id, platform, status, created_at, reviewed_at'),
+    readAll('post_engagements', 'post_id, user_id, created_at', ['post_id', 'user_id']),
+  ])
+  if (users.error) throw users.error
+  const emails = Object.fromEntries((users.data?.users || []).map((u) => [u.id, u.email]))
+  const setup = Object.fromEntries(plats.map((p) => [`${p.user_id}:${p.platform}`, p]))
+  const postById = Object.fromEntries(posts.map((p) => [p.id, p]))
+  const approved = posts.filter((p) => p.status === 'approved')
+  const engagedBy = {} // user → Set(post ids), all time (an old engagement still counts as engaged)
+  for (const e of engs) (engagedBy[e.user_id] ||= new Set()).add(e.post_id)
+
+  const ents = await Promise.all(profiles.map((p) => entitlements(p.id).then((e) => [p.id, e])))
+  const entBy = Object.fromEntries(ents)
+
+  const rows = []
+  for (const prof of profiles) {
+    const ent = entBy[prof.id] || {}
+    for (const platform of PLATFORMS) {
+      const mine = posts.filter((p) => p.user_id === prof.id && p.platform === platform)
+      const myEngs = engs.filter((e) => e.user_id === prof.id && postById[e.post_id]?.platform === platform)
+      const member = Boolean(ent[platform])
+      if (!member && !mine.length && !myEngs.length && !setup[`${prof.id}:${platform}`]) continue
+
+      const joined = prof.created_at
+      const done = engagedBy[prof.id] || new Set()
+      const peers = approved.filter((p) => p.platform === platform && p.user_id !== prof.id && inPeriod(p.reviewed_at) && (!joined || p.reviewed_at >= joined))
+      const myIds = new Set(mine.map((p) => p.id))
+      const received = engs.filter((e) => myIds.has(e.post_id) && e.user_id !== prof.id && inPeriod(e.created_at))
+      const lastEng = myEngs.reduce((m, e) => (e.created_at > m ? e.created_at : m), '')
+
+      rows.push({
+        user_id: prof.id,
+        name: prof.full_name || null,
+        email: emails[prof.id] || null,
+        platform,
+        domain: setup[`${prof.id}:${platform}`]?.domain || null,
+        access: member ? (ent.complimentary?.[platform] ? 'free' : 'paid') : 'none',
+        joined,
+        uploaded: mine.filter((p) => inPeriod(p.created_at)).length,
+        uploaded_approved: mine.filter((p) => p.status === 'approved' && inPeriod(p.created_at)).length,
+        engaged: myEngs.filter((e) => inPeriod(e.created_at)).length,
+        not_engaged: peers.filter((p) => !done.has(p.id)).length,
+        received: received.length,
+        received_from: new Set(received.map((e) => e.user_id)).size,
+        last_engaged_at: lastEng || null,
+      })
+    }
+  }
+  return { period: period ? String(period) : 'all', rows }
+}
+
 // ── Free (complimentary) access ────────────────────────────────────────────
 const EMAIL = /^[^\s@,;<>]{1,64}@[^\s@,;<>]{1,190}\.[^\s@,;<>]{2,}$/
 
@@ -276,6 +360,7 @@ export const GET = handle(async (request) => {
     case 'members': return json(await members())
     case 'leads': return json(await leads(url))
     case 'free-access': return json(await freeAccess())
+    case 'analytics': return json(await analytics(url))
     default: throw new HttpError(404, 'Unknown action.')
   }
 })

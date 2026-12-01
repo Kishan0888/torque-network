@@ -73,6 +73,7 @@
 /* ── building blocks ───────────────────── */
 .tn-grid { display: grid; gap: 14px; }
 .tn-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tn-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .tn-grid-2-1 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 .tn-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px; }
 .tn-card h2 { font-size: 15px; font-weight: 800; margin: 0 0 12px; }
@@ -196,6 +197,7 @@
   .tn-topbar button { background: none; border: none; color: #fff; padding: 6px; }
   .tn-main { padding: 18px 16px 40px; }
   .tn-grid-3, .tn-grid-2-1 { grid-template-columns: 1fr; }
+  .tn-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tn-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tn-wizard { padding: 20px 18px; }
 }
