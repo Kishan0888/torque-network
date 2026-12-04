@@ -7,7 +7,7 @@
  * Body (optional): { "product": "instagram" | "linkedin" } — defaults to
  * "instagram". Only that product's subscription is cancelled.
  */
-import { handle, json, HttpError, readOptionalJson, productFromBody } from '../_lib/http.js'
+import { handle, json, HttpError, readOptionalJson, productFromBody, preflight } from '../_lib/http.js'
 import { requireUser } from '../_lib/auth.js'
 import { supabaseAdmin } from '../_lib/supabaseAdmin.js'
 import { razorpay, RazorpayError } from '../_lib/razorpay.js'
@@ -57,3 +57,6 @@ export const POST = handle(async (request) => {
 
   return json({ cancelled: true, atCycleEnd, status: synced?.status ?? null, accessUntil: synced?.current_end ?? null })
 })
+
+// CORS preflight from the Android app.
+export const OPTIONS = preflight

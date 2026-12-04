@@ -1,3 +1,4 @@
+import { IS_APP } from './appTarget'
 /**
  * Remembers which membership a visitor picked on the homepage ("instagram" or
  * "linkedin") across /signup → email verification → /login → /account.
@@ -87,7 +88,8 @@ export function withPlan(path, plan) {
  */
 export function postAuthPath(plan, extraQuery = '') {
   // No plan picked: members land on their dashboard (non-members are sent on to /account from there).
-  const base = validPlan(plan) ? '/checkout' : '/dashboard'
+  // The Android app sells nothing (Play billing rules): always straight to the dashboard.
+  const base = validPlan(plan) && !IS_APP ? '/checkout' : '/dashboard'
   return withPlan(extraQuery ? `${base}?${extraQuery}` : base, plan)
 }
 

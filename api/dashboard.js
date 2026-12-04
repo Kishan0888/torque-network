@@ -23,7 +23,7 @@
 import crypto from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { handle, json, HttpError, readOptionalJson } from './_lib/http.js'
+import { handle, json, HttpError, readOptionalJson, preflight } from './_lib/http.js'
 import { requireUser } from './_lib/auth.js'
 import { supabaseAdmin } from './_lib/supabaseAdmin.js'
 import { entitlements, requirePlatform, isAdmin, displayName, linkedinIdentity } from './_lib/members.js'
@@ -531,3 +531,6 @@ export const POST = handle(async (request) => {
     default: throw new HttpError(404, 'Unknown action.')
   }
 })
+
+// CORS preflight from the Android app.
+export const OPTIONS = preflight

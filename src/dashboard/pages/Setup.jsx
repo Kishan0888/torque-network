@@ -10,6 +10,7 @@ import { Check } from 'lucide-react'
 import { apiFetch } from '../../lib/api'
 import { supabase, siteUrl } from '../../lib/supabase'
 import { enabledProviders } from '../../lib/authProviders'
+import { IS_APP } from '../../lib/appTarget'
 import { navigate } from '../../lib/router'
 import { useDash, WhatsAppButton, Notice } from '../DashboardApp'
 import { DOMAINS, EXPERIENCE, GOALS, GUIDELINES, PLATFORM_LABEL } from '../../../shared/memberConfig.js'
@@ -180,7 +181,8 @@ function StepConnect({ platform, form, set }) {
     const p = new URLSearchParams(window.location.hash.replace(/^#/, '') || window.location.search)
     return p.get('error_description')?.replace(/\+/g, ' ') || ''
   })
-  useEffect(() => { if (platform === 'linkedin') enabledProviders().then((p) => setLiEnabled(p.linkedin_oidc)) }, [platform])
+  // LinkedIn sign-in doesn't work inside the Android app's web view; there members paste their profile URL.
+  useEffect(() => { if (platform === 'linkedin' && !IS_APP) enabledProviders().then((p) => setLiEnabled(p.linkedin_oidc)) }, [platform])
 
   async function connectLinkedIn() {
     setLinkError('')

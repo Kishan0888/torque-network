@@ -13,7 +13,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [unverified, setUnverified] = useState(false)
-  const [info, setInfo] = useState('')
+  const [info, setInfo] = useState(() => (new URLSearchParams(window.location.search).get('deleted') ? 'Your account has been deleted.' : ''))
 
   const plan = selectedPlan()
   if (user) return <Redirect to={postAuthPath(plan)} />

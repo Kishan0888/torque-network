@@ -6,6 +6,8 @@ import { supabaseConfigured } from './lib/supabase'
 import { NotConfigured } from './auth/ui'
 import { ACCOUNT_ROUTES } from './accountRoutes'
 import { planFromSearch, rememberPlan } from './lib/planSelection'
+import { IS_APP } from './lib/appTarget'
+import { Redirect } from './lib/router'
 // The account pages are small (~20 KB total), so they ship with this bundle
 // instead of being fetched one by one — signup → login → account switch instantly.
 import Login from './auth/pages/Login'
@@ -43,9 +45,11 @@ export default function AccountApp() {
 
   useEffect(() => {
     // Anything outside the account area belongs to the landing page: full load.
-    if (!known) window.location.assign(path)
+    if (!known && !IS_APP) window.location.assign(path)
   }, [known, path])
 
+  // The Android app has no landing page or checkout: it opens on the dashboard.
+  if (IS_APP && (!known || path === '/checkout')) return <Redirect to="/dashboard" />
   if (!known) return null
   if (!supabaseConfigured) return <NotConfigured />
 

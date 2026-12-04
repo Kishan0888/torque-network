@@ -9,6 +9,7 @@ import { AuthShell, Field, Notice, MIN_PASSWORD } from '../ui'
 import { PLANS, priceLabel, canPurchase, productStateFrom, STATUS_COPY, IN_PROGRESS, fmtDate, fmtAmount } from '../plans'
 import { card, h2, muted, memberCard, memberGlowLine, productRow, productIcon, priceText, summaryBox, eyebrowText } from '../membershipStyles'
 import { Badge, IncludedList, MemberStyles } from '../membershipUi'
+import { IS_APP } from '../../lib/appTarget'
 
 const checkoutPath = (plan) => withPlan('/checkout', plan.key)
 
@@ -82,7 +83,8 @@ export default function Account() {
   // Memberships the user has (or had): shown with status and management actions.
   const mine = available.filter((plan) => productStateFrom(membership, plan.key)?.subscription || productStateFrom(membership, plan.key)?.entitled)
   // Products never subscribed to: offered as a link to their own checkout.
-  const others = available.filter((plan) => !mine.includes(plan) && canPurchase(productStateFrom(membership, plan.key)))
+  // The Android app sells nothing (Google Play billing rules), so it offers no plans.
+  const others = IS_APP ? [] : available.filter((plan) => !mine.includes(plan) && canPurchase(productStateFrom(membership, plan.key)))
 
   return (
     <AuthShell title="Your account" subtitle={user.email} wide>
@@ -102,7 +104,9 @@ export default function Account() {
       {membershipError && <Notice tone="error">{membershipError}</Notice>}
       {!membership && !membershipError && <section style={card}><p style={muted}>Loading membership…</p></section>}
       {membership && mine.length === 0 && (
-        <section style={card}><p style={muted}>You don’t have a membership yet.</p></section>
+        <section style={card}><p style={muted}>{IS_APP
+          ? 'This account has no active membership. If you are a member, log out and sign in with the email you joined with.'
+          : 'You don’t have a membership yet.'}</p></section>
       )}
       {membership && mine.map((plan) => (
         <MembershipCard
@@ -153,6 +157,7 @@ export default function Account() {
 
       <ProfileSection userId={user.id} />
       <SecuritySection />
+      <DeleteAccountSection />
     </AuthShell>
   )
 }
@@ -180,7 +185,7 @@ function MembershipCard({ plan, state, busyProduct, onCancel }) {
   const busy = Boolean(busyProduct)
   const [statusLabel, statusTone] = sub ? STATUS_COPY[sub.status] || [sub.status, 'info'] : []
   const canCancel = sub && IN_PROGRESS.includes(sub.status) && !sub.cancel_at_cycle_end
-  const canRenew = canPurchase(state) // e.g. halted / expired: start a new subscription via checkout
+  const canRenew = !IS_APP && canPurchase(state) // e.g. halted / expired: start a new subscription via checkout
 
   // Free access (granted by the team) — shown instead of the price when there is no paid plan running.
   const free = state.complimentary && !(sub && IN_PROGRESS.includes(sub.status)) ? state.complimentary : null
@@ -320,6 +325,54 @@ function SecuritySection() {
         <button type="button" className="btn-ghost" onClick={() => signOut('local')}>Log out</button>
         <button type="button" className="btn-ghost" onClick={() => signOut('global')}>Log out of all devices</button>
       </div>
+    </section>
+  )
+}
+
+/**
+ * Permanently deletes the account (required by Google Play for apps with sign-up,
+ * and offered on the website too). Paid memberships are cancelled first.
+ */
+function DeleteAccountSection() {
+  const [open, setOpen] = useState(false)
+  const [confirmText, setConfirmText] = useState('')
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  async function remove(e) {
+    e.preventDefault()
+    if (confirmText.trim().toUpperCase() !== 'DELETE') return setMsg(['error', 'Type DELETE to confirm.'])
+    setMsg(null)
+    setBusy(true)
+    try {
+      await apiFetch('/api/subscriptions/me', { method: 'POST', body: { action: 'delete-account', confirm: 'DELETE' } })
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+      navigate('/login?deleted=1', { replace: true })
+    } catch (err) {
+      setMsg(['error', err.message])
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section style={card} aria-labelledby="delete-h">
+      <h2 id="delete-h" style={h2}>Delete account</h2>
+      <p style={muted}>
+        Permanently deletes your account, profile, submitted posts and engagement history. Any paid membership is
+        cancelled straight away and is not refunded. This cannot be undone.
+      </p>
+      {msg && <Notice tone={msg[0]}>{msg[1]}</Notice>}
+      {!open ? (
+        <button type="button" className="btn-ghost" onClick={() => setOpen(true)} style={{ marginTop: 12 }}>Delete my account…</button>
+      ) : (
+        <form onSubmit={remove} noValidate style={{ marginTop: 12 }}>
+          <Field label="Type DELETE to confirm" name="delete_confirm" autoComplete="off" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <button type="submit" className="btn-primary" disabled={busy} style={{ background: '#b42318' }}>{busy ? 'Deleting…' : 'Delete account permanently'}</button>
+            <button type="button" className="btn-ghost" disabled={busy} onClick={() => { setOpen(false); setConfirmText(''); setMsg(null) }}>Keep my account</button>
+          </div>
+        </form>
+      )}
     </section>
   )
 }

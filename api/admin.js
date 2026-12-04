@@ -19,7 +19,7 @@
  * POST free-access-remove { email, product }
  * GET  analytics  ?period=all|30|7      — per member & platform: posts uploaded, engaged, not engaged, engagement received
  */
-import { handle, json, HttpError, readOptionalJson } from './_lib/http.js'
+import { handle, json, HttpError, readOptionalJson, preflight } from './_lib/http.js'
 import { requireUser } from './_lib/auth.js'
 import { supabaseAdmin } from './_lib/supabaseAdmin.js'
 import { requireAdmin, entitlements } from './_lib/members.js'
@@ -383,3 +383,6 @@ export const POST = handle(async (request) => {
     default: throw new HttpError(404, 'Unknown action.')
   }
 })
+
+// CORS preflight from the Android app.
+export const OPTIONS = preflight

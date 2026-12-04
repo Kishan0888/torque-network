@@ -1,0 +1,17 @@
+{
+  "appId": "in.torquenetwork.app",
+  "appName": "Torque Network",
+  "webDir": "dist-app",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0B1222"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#0B1222",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_INSIDE"
+    }
+  }
+}

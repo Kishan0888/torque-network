@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../../lib/api'
 import { Link } from '../../lib/router'
+import { IS_APP } from '../../lib/appTarget'
 import { useDash, WhatsAppButton, PageHead, Notice } from '../DashboardApp'
 import { PLANS, priceLabel, STATUS_COPY, IN_PROGRESS, fmtDate, fmtAmount } from '../../auth/plans'
 
@@ -79,7 +80,7 @@ export default function Subscription() {
                 </div>
                 {sub.cancel_at_cycle_end && <div className="tn-small" style={{ marginTop: 4 }}>Cancellation scheduled — no further charges.</div>}
                 <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {!IN_PROGRESS.includes(sub.status) && <Link to={`/checkout?plan=${plan.key}`} className="tn-btn gold small">Subscribe again</Link>}
+                  {!IS_APP && !IN_PROGRESS.includes(sub.status) && <Link to={`/checkout?plan=${plan.key}`} className="tn-btn gold small">Subscribe again</Link>}
                   {canCancel && <button className="tn-btn danger small" disabled={busy === plan.key} onClick={() => cancel(plan, sub)}>Cancel subscription</button>}
                 </div>
               </div>
@@ -98,7 +99,7 @@ export default function Subscription() {
               </div>
             )
           })}
-          {PLANS.filter((p) => !d.memberships[p.key] && !latest(p.key)).map((plan) => (
+          {!IS_APP && PLANS.filter((p) => !d.memberships[p.key] && !latest(p.key)).map((plan) => (
             <div key={plan.key} className="tn-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <div><div style={{ fontWeight: 800 }}>{plan.eyebrow}</div><div className="tn-small">{plan.name} · {priceLabel(plan)}</div></div>
               <Link to={`/checkout?plan=${plan.key}`} className="tn-btn small">Add this membership</Link>

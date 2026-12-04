@@ -2,20 +2,22 @@ import { useState } from 'react'
 import { useDash, usePlatformData, PageHead, Notice } from '../DashboardApp'
 import { youtubeId, PLATFORM_LABEL } from '../../../shared/memberConfig.js'
 import { apiFetch } from '../../lib/api'
+import { IS_APP, apiUrl } from '../../lib/appTarget'
 
 const COLORS = ['#2f6fe0', '#e5582b', '#14875f', '#7048d6', '#b4781f', '#0f1a2e']
 
 /** A 5-minute signed link to a playbook PDF (members only; the file is not public). */
 async function pdfLink(id, download) {
   const { url } = await apiFetch(`/api/dashboard?action=playbook-link&id=${encodeURIComponent(id)}${download ? '&download=1' : ''}`)
-  return url
+  return apiUrl(url) // absolute in the Android app, so the phone opens it outside the app
 }
 
 function PdfCard({ r, n, onError }) {
   const [busy, setBusy] = useState('')
   async function open() {
     // Open the tab straight away (inside the click) so pop-up blockers allow it.
-    const tab = window.open('', '_blank')
+    // (In the Android app the link simply leaves the app for the phone's PDF viewer.)
+    const tab = IS_APP ? null : window.open('', '_blank')
     setBusy('open')
     try {
       const url = await pdfLink(r.id)

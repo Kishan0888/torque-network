@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { IS_APP, SITE_URL } from './appTarget'
 
 /**
  * Browser Supabase client. Uses ONLY the public URL and publishable (anon)
@@ -23,6 +24,8 @@ export const supabase = supabaseConfigured
     })
   : null
 
+// In the Android app the page origin is https://localhost, which can't receive email
+// links (confirm email, reset password), so those always point at the real website.
 export function siteUrl(path = '') {
-  return `${window.location.origin}${path}`
+  return `${IS_APP ? SITE_URL : window.location.origin}${path}`
 }

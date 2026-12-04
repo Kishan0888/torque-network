@@ -6,12 +6,18 @@ import { CATEGORIES, SUMMARY_MAX, normalizePostUrl, PLATFORM_LABEL, PLATFORM_FEA
 
 const OWN = '__own__'
 
+function sharedLink() {
+  const text = new URLSearchParams(window.location.search).get('shared') || ''
+  return text.match(/https?:\/\/\S+/)?.[0] || ''
+}
+
 export default function Submit() {
   const d = useDash()
   const { data: home, reload } = usePlatformData('home')
   const li = d.platform === 'linkedin'
   const details = PLATFORM_FEATURES[d.platform].postDetails
-  const [form, setForm] = useState({ url: '', category: '', ownCategory: '', topic: '', summary: '' })
+  // Shared into the Android app from Instagram/LinkedIn ("Share → Torque"): ?shared=<text with the link>.
+  const [form, setForm] = useState(() => ({ url: sharedLink(), category: '', ownCategory: '', topic: '', summary: '' }))
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))

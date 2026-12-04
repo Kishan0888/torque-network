@@ -27,4 +27,9 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# Android app build settings: public values only (see the file).
+!.env.app
 .vercel
+
+# Android app web build (copied into android/ by `npx cap sync`)
+dist-app

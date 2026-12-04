@@ -7,7 +7,9 @@
  *   { instagram: { available, entitled, subscription }, linkedin: { ... } }
  * LinkedIn is `available: false` until RAZORPAY_LINKEDIN_PLAN_ID is set.
  */
-import { handle, json } from '../_lib/http.js'
+import { handle, json, HttpError, readOptionalJson, preflight } from '../_lib/http.js'
+import { razorpay } from '../_lib/razorpay.js'
+import { CANCELLABLE_STATUSES } from '../_lib/subscriptionState.js'
 import { requireUser, isEntitled } from '../_lib/auth.js'
 import { supabaseAdmin } from '../_lib/supabaseAdmin.js'
 import { productForPlanId, linkedinPlanIdOrNull, PRODUCTS } from '../_lib/env.js'
@@ -50,3 +52,42 @@ export const GET = handle(async (request) => {
 
   return json({ entitled, subscription: publicView(rows[0]), products, is_admin: admin })
 })
+
+/**
+ * POST /api/subscriptions/me  { action: "delete-account", confirm: "DELETE" }
+ * Permanently deletes the signed-in user's account (Google Play requirement).
+ * Running Razorpay subscriptions are cancelled first so nobody is charged after
+ * deletion; if that fails the account is kept and the user is asked to retry.
+ * Profile, posts, engagements, subscriptions and payments rows go with the user
+ * (ON DELETE CASCADE); leads keep their row with user_id cleared.
+ */
+export const POST = handle(async (request) => {
+  const user = await requireUser(request)
+  const body = await readOptionalJson(request)
+  if (body.action !== 'delete-account') throw new HttpError(400, 'Unknown action.')
+  if (body.confirm !== 'DELETE') throw new HttpError(400, 'Type DELETE to confirm.')
+  if (await isAdmin(user.id).catch(() => false)) throw new HttpError(403, 'Admin accounts can’t be deleted from here.')
+
+  const db = supabaseAdmin()
+  const { data: subs, error } = await db
+    .from('subscriptions')
+    .select('razorpay_subscription_id, status')
+    .eq('user_id', user.id)
+    .in('status', CANCELLABLE_STATUSES)
+  if (error) throw error
+  for (const s of subs) {
+    try {
+      await razorpay.cancelSubscription(s.razorpay_subscription_id, false)
+    } catch (err) {
+      console.error('[delete-account] cancel failed', s.razorpay_subscription_id, err?.message)
+      throw new HttpError(502, 'We couldn’t cancel your membership payment. Please try again in a minute, or contact support.')
+    }
+  }
+
+  const { error: delError } = await db.auth.admin.deleteUser(user.id)
+  if (delError) throw delError
+  return json({ deleted: true })
+})
+
+// CORS preflight from the Android app.
+export const OPTIONS = preflight

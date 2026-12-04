@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react'
 import { supabase, siteUrl } from '../lib/supabase'
 import { rememberOAuthIntent } from '../lib/planSelection'
 import { enabledProviders } from '../lib/authProviders'
+import { IS_APP } from '../lib/appTarget'
 
 const GOOGLE_G_LOGO = 'https://developers.google.com/static/identity/images/g-logo.png'
 
@@ -27,7 +28,8 @@ export default function SocialSignIn({ plan, onError }) {
     return () => { alive = false }
   }, [])
 
-  if (!enabled || (!enabled.google && !enabled.linkedin_oidc)) return null
+  // Google and LinkedIn block sign-in inside app web views: the Android app uses email + password.
+  if (IS_APP || !enabled || (!enabled.google && !enabled.linkedin_oidc)) return null
 
   async function start(provider) {
     setBusy(provider)
