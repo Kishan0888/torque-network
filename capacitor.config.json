@@ -13,5 +13,10 @@
       "showSpinner": false,
       "androidScaleType": "CENTER_INSIDE"
     }
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0B1222",
+    "limitsNavigationsToAppBoundDomains": false
   }
 }

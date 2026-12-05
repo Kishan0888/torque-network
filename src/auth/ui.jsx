@@ -1,7 +1,13 @@
 /* Shared visual building blocks for the account pages, matching the landing page palette. */
+import { Suspense, lazy } from 'react'
 import { Link } from '../lib/router'
 
+// Phone app build only (constant at build time, so the website build drops this branch).
+const APP_BUILD = import.meta.env.VITE_APP_TARGET === 'android'
+const AppAuthShell = APP_BUILD ? lazy(() => import('./AppAuthShell')) : null
+
 export function AuthShell({ title, subtitle, children, wide = false }) {
+  if (APP_BUILD) return <Suspense fallback={null}><AppAuthShell title={title} subtitle={subtitle}>{children}</AppAuthShell></Suspense>
   return (
     <div style={{ minHeight: '100vh', background: '#050816', position: 'relative', overflow: 'hidden' }}>
       <div aria-hidden style={{

@@ -1,5 +1,10 @@
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&family=Caveat:wght@500;600&display=swap');
 @import "tailwindcss";
+/* Phone-app-only files (npm run build:app): keep them out of the website's Tailwind scan. */
+@source not "./auth/AppAuthShell.jsx";
+@source not "./dashboard/AppShell.jsx";
+@source not "./lib/appNative.js";
+@source not "../ios";
 
 :root {
   --bg: #050816;

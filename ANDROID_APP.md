@@ -1,4 +1,4 @@
-# Torque Network — Android app
+# Torque Network — Android & iPhone app
 
 The app is the member dashboard (the same React code as `torquenetwork.in/dashboard`)
 packaged with [Capacitor](https://capacitorjs.com) 8.6.1. It uses the same Supabase
@@ -44,3 +44,16 @@ in `android/app/build.gradle` for every Play upload.
 Create an upload key once (Android Studio: Build → Generate Signed App Bundle → Create new),
 keep the `.jks` file and passwords somewhere safe (losing them blocks future updates),
 and never commit them — `*.jks`, `*.keystore` and `keystore.properties` are git-ignored.
+
+## App-only UI
+
+The app build uses its own layout (website untouched — `npm run build` output is identical):
+`src/dashboard/AppShell.jsx` + `app.css` (bottom tab bar, More sheet, pull-to-refresh) and
+`src/auth/AppAuthShell.jsx` (full-screen login, Account with back button). Both are loaded
+only when `VITE_APP_TARGET=android` and are excluded from the website's Tailwind scan
+(`@source not` in `src/index.css`).
+
+## iPhone
+
+`ios/` is the Xcode project (Swift Package Manager). Build on a Mac with Xcode:
+`npm run app:sync` then `npx cap sync ios`, open `ios/App/App.xcodeproj`.

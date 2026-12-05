@@ -6,7 +6,7 @@
  * - Membership for a platform not yet set up → setup wizard.
  * - Members with both plans switch platform with the toggle in the header.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { ArrowUp, BarChart3, CreditCard, FileText, Home as HomeIcon, ListChecks, Menu, PlaySquare, Rows3, X, Shield } from 'lucide-react'
 import { apiFetch } from '../lib/api'
 import { Link, Redirect, navigate, usePathname } from '../lib/router'
@@ -22,6 +22,11 @@ import Resources from './pages/Resources'
 import Guide from './pages/Guide'
 import Subscription from './pages/Subscription'
 import Analytics from './pages/Analytics'
+
+// Phone app build (npm run build:app) gets the native-style AppShell; the website keeps Shell.
+// Build-time constant + lazy import, so the website build doesn't contain AppShell at all.
+const APP_BUILD = import.meta.env.VITE_APP_TARGET === 'android'
+const AppShell = APP_BUILD ? lazy(() => import('./AppShell')) : null
 
 const DashCtx = createContext(null)
 // eslint-disable-next-line react/only-export-components
@@ -105,7 +110,9 @@ export default function DashboardApp() {
 
   return (
     <DashCtx.Provider value={value}>
-      <div className="tn-dash"><Shell path={path}><Page /></Shell></div>
+      <div className="tn-dash">{APP_BUILD
+        ? <Suspense fallback={null}><AppShell path={path}><Page /></AppShell></Suspense>
+        : <Shell path={path}><Page /></Shell>}</div>
     </DashCtx.Provider>
   )
 }
